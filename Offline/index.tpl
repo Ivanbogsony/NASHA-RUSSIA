@@ -14,8 +14,10 @@
 "use strict";
 const db=@@catalog@@,cfg=@@rules@@,layout=@@layout@@,fallback=@@jpg@@;
 const mesh='@@mesh@@',vshader=@@vert@@,fshader=@@frag@@;
+const sunMap='@@sun@@',chaseMP3='@@music@@',streetMP3='@@street@@';
 @@core@@
 @@renderer@@
 @@ui@@
+@@district@@
 @@app@@
 </script></body></html>

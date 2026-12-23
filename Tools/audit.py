@@ -32,7 +32,7 @@ assert rules['slots']>=100 and rules['favorites'][0]==rules['starter']
 assert any(m['name']==rules['starter'] for m in models)
 assert all(len(rules[x])==6 for x in ('parts','faults','checks','repairPercent','loss'))
 groups=data('Layout')['groups'];buf=Path('Assets/Resources/World.bytes').read_bytes()
-assert [g['name'] for g in groups]==['flat','yard','guest','bus','walker']
+assert [g['name'] for g in groups]==['flat','yard','guest','bus','walker','hamlet','auto','birds','mel']
 off=0
 for g in groups:
     assert g['count']%3==0 and g['first']==off

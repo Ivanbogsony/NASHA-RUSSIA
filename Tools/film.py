@@ -1,52 +1,42 @@
-"""Панорама текущей сцены. Запуск через EGL/Mesa. Требуются FFmpeg и NumPy."""
+"""Панорама района через игровые модели и GLSL. Камера специально поставлена для обзора."""
 from check_gles import draw,W,H
 from pathlib import Path
-from math import sin,cos,pi
-import subprocess as sp,numpy as np,wave,sys
+import subprocess as sp
+from math import sin,pi
 fps=24
-duration=16
-# Координаты камеры, углы, оптика. Управление камерой независимо от геймплея.
+# Сцена, длительность, начальная и конечная позиции камеры и оптика, смещение времени, день, ночь
 cuts=[
-('menu',0,4,(-1.,1.42,-9.6,.02,.095,1.83),(.2,1.55,-6.9,.05,.101,1.72),.35),
-('home',1,3.2,(.52,1.61,-2.14,-.38,-.16,1.42),(.18,1.52,-1.34,.04,-.15,1.46),0),
-('home',1,2.4,(1.42,1.42,.97,.55,-.37,1.88),(2.09,1.4,1.24,.15,-.358,1.65),3),
-('meeting',0,3.2,(-4.77,1.61,-3.81,.451,-.095,1.48),(-3.06,1.57,-2.31,.021,-.11,1.53),1.2),
-('menu',0,3.2,(-1.04,1.11,-5.27,.64,.046,1.75),(.67,1.41,-5.93,.334,.071,1.76),9.2)]
+('menu',3.3,(-1.,1.42,-9.6,.02,.095,1.83),(.2,1.55,-6.9,.05,.101,1.72),.35,0,0),
+('district',2.45,(-31,34,-23,.62,-.69,1.56),(-23,28,-14,.61,-.58,1.62),0,.87,0),
+('ride',2.65,(24,3.8,-20.4,0,-.256,1.56),(24,3.8,.8,0,-.256,1.56),0,.9,0),
+('parts',2.2,(40.7,1.62,16.9,.18,.13,1.47),(42.5,1.67,19.7,-.15,.22,1.49),.5,.57,0),
+('home',2.0,(1.17,1.7,.76,.44,-.37,1.64),(2.09,1.5,1.24,.15,-.358,1.65),3,0,0),
+('meeting',2.2,(-4.46,1.59,-4.06,.31,-.081,1.57),(-3.16,1.59,-2.25,-.012,-.11,1.44),1.2,0,0),
+('river',2.4,(-6.3,1.59,-51.8,2.95,.002,1.48),(-2.2,1.51,-52.7,3.62,.12,1.51),.6,0,.37),
+('hamlet',3.3,(-45,1.45,23,0,.039,1.84),(-45,1.4,19.35,0,.095,2.18),0,0,0)]
 out=Path('Builds');out.mkdir(exist_ok=True)
-rate=44100
-rng=np.random.default_rng(56)
-track=np.zeros(duration*rate)
-def note(at,freq,len_,level,bass=False):
-    a=round(at*rate);x=track[a:a+int(len_*rate)]
-    t=np.arange(len(x))/rate
-    v=2*pi*freq*t
-    x+=level*(1-np.exp(-t*45))*np.exp(-t*(1.9 if bass else 2.85))*(np.sin(v)+.23*np.sin(2.003*v)+.12*np.sin(3*v))*np.clip((len_-t)*8,0,1)
-for i in range(8):
-    hz=[110,87.307,130.81,97.998,110,87.307,130.81,97.998][i]
-    note(i*2,hz,2,.146,True)
-    h=[0,7,15 if i%4==0 else 16,19,24,19,15 if i%4==0 else 16,7]
-    for j in range(8):
-        if j==3 and i%2:continue
-        note(i*2+j*.25,2*hz*(2**(h[j]/12)),1.6,.078 if j%2==0 else .046)
-    for j in (0,1):
-        a=int((i*2+j)*rate);t=np.arange(int(rate*.3))/rate
-        track[a:a+len(t)]+=.088*np.sin(2*pi*(53*t-2.37*np.exp(-t*33)))*np.exp(-t*13)
-track+=rng.normal(0,.0013,len(track))
-track[11520:]+=track[:-11520]*.205
-track[-44100:]*=np.linspace(1,0,44100)
-with wave.open(str(out/'score.wav'),'wb') as f:
-    f.setparams((1,2,rate,0,'NONE',''));f.writeframes((track*32000).astype('<i2').tobytes())
-font='Assets/Resources/Oswald_700Bold.ttf'
-flt="vflip,drawtext=fontfile="+font+":text='НАША РАША':fontsize=79:x=60:y=h-182:fontcolor=0xfff6df:shadowcolor=0x291e33:shadowy=4:enable='lt(t,3.84)',drawtext=fontfile="+font+":text='ОРЕНБУРГ   /   ПЕРВАЯ СДЕЛКА    •    0.1':fontsize=24:x=64:y=h-76:fontcolor=0xffd15a:shadowcolor=0x211d30:shadowy=2:enable='lt(t,3.84)',fade=t=in:st=0:d=0.25,fade=t=out:st=15.3:d=.7"
-flt=flt.replace('d=.7','d=0.7')
-proc=sp.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',f'{W}x{H}','-r',str(fps),'-i','-', '-i',str(out/'score.wav'),'-vf',flt,'-c:v','libx264','-preset','veryfast','-threads','3','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',str(out/'NashaRasha-Preview.mp4')],stdin=sp.PIPE)
+def title(text,size,x,y,t,t2,col='fff5de'):
+    return "drawtext=fontfile=Assets/Resources/Oswald_700Bold.ttf:text='"+text+"':fontsize="+str(size)+":x="+str(x)+":y="+str(y)+":fontcolor=0x"+col+":shadowcolor=0x13182a:shadowy=3:shadowx=1:enable='between(t,"+str(t)+","+str(t2)+")'"
+duration=sum(c[1] for c in cuts)
+flt=','.join(['vflip',title('НАША РАША',83,64,'h-176',0,3.25),title('ОРЕНБУРГ   /   ДЕЛА РАЙОНА    •    0.2',26,68,'h-70',0,3.25,'ffd15a'),
+ title('РАЙОН  /  16 ТОЧЕК НА КАРТЕ',29,57,'h-71',3.32,5.72),
+ title('ДОСТАВКА ДЕТАЛЕЙ',29,57,'h-71',8.4,10.58),
+ title('10 ЭТАПОВ РЕМОНТА',29,57,'h-71',10.63,12.58),
+ title('ТОРГ И ВСТРЕЧИ',29,57,'h-71',12.61,14.75),
+ title('ГАМЛЕТ',77,'(w-tw)/2','h-176',17.5,20.5,'ffca44'),
+ title('ХРАНИТЕЛЬ ДВОРА ЛЁНЬКИ',25,'(w-tw)/2','h-71',17.5,20.5),
+ 'fade=t=in:st=0:d=0.25','fade=t=out:st=19.83:d=0.67'])
+proc=sp.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',f'{W}x{H}','-r',str(fps),'-i','-', '-i','Assets/Resources/Chase.mp3','-vf',flt,'-af','afade=t=out:st=19.55:d=0.95','-t',str(duration),'-c:v','libx264','-preset','veryfast','-threads','3','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',str(out/'NR-0.2-Preview.mp4')],stdin=sp.PIPE)
 elapsed=0
-for name,room,seconds,start,end,base in cuts:
+for name,seconds,start,end,base,day,night in cuts:
     n=round((elapsed+seconds)*fps)-round(elapsed*fps)
     for i in range(n):
-        t=i/(n-1);t=.68*t+.32*t*t*(3-2*t)
+        t=i/(n-1)
+        if name!='ride':t=.68*t+.32*t*t*(3-2*t)
         view=[a*(1-t)+b*t for a,b in zip(start,end)]
-        proc.stdin.write(draw(name,*view,room,base+i/fps,True))
+        if name=='hamlet':
+            view[1]+=.019*sin(i/fps*10);view[3]+=.008*sin(i/fps*6)
+        proc.stdin.write(draw(name,*view,int(name=='home'),base+i/fps,True,day,night))
     elapsed+=seconds
     print(name,elapsed,flush=True)
 proc.stdin.close()

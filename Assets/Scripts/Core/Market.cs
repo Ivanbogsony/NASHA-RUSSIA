@@ -16,6 +16,11 @@ namespace Orenburg
         {
             var s = new Run();
             s.cash = r.initial;
+            s.gas=35;
+            s.parkX=7;
+            s.parkZ=-4;
+            s.carYaw=1.5708f;
+            s.target=-1;
             s.seed = seed % 1000003;
             s.name = name;
             s.jacket = jacket;

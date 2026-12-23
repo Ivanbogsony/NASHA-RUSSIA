@@ -49,10 +49,10 @@ function home(){
  </div>
  ${auto?`<small>${esc(auto.name)} &nbsp;·&nbsp; День ${Math.floor(auto.minute/1440)+1} &nbsp;·&nbsp; ${rub(auto.cash)}</small>`:''}
  </div>${b('audio',ic(sound?'speaker':'muted'),'sound','aria-label="Звук"')}
- <div class="stamp">Глава 01 &nbsp; / &nbsp; v0.1<b>ПЕРВАЯ СДЕЛКА</b></div></div>`
+ <div class="stamp">Глава 02 &nbsp; / &nbsp; v0.2<b>ДЕЛА РАЙОНА</b></div></div>`
 }
 function profile(){
- return win(`<div class="caps gold">Глава 01 · Первая сделка</div><h2>Кто ты, бизнесмен?</h2>
+ return win(`<div class="caps gold">Глава 02 · Дела района</div><h2>Кто ты, бизнесмен?</h2>
  <div class="inline"><div id="avatar" class="round" style="background:${coats[coat]};color:#20222b">${esc(nickname.slice(0,1).toUpperCase())}</div><input id="nickname" value="${esc(nickname)}" placeholder="Твоё имя" aria-label="Имя" maxlength="20"></div>
  <div><p class="muted">Цвет куртки в профиле</p></div>
  <div class="row">${coats.map((a,i)=>b('coat:'+i,`<span style="color:${a}">●</span> ${['Охра','Синий','Мята'][i]}${coat==i?' ✓':''}`,'grow')).join('')}</div>
@@ -62,14 +62,18 @@ function profile(){
 }
 function call(dad=false){
  return win(`<div class="intro stack"><div class="row"><div class="round">ДД</div><div><div class="caps gold">${dad?'У гаража':'Входящий звонок'}</div><h3>Батя Дим-Димыч</h3></div></div>
- <p class="bodytext">${dad?'«Масло подлил. Пока тут в моторе целый оркестр, пешком походи. И помни, выручка и прибыль — разные вещи. Учитывай цену деталей».':'«Ну чё, бизнесмен, проснулся? Я тебе Патриот подогнал. Старенький, с характером, пока у гаража постоит. Юра тут нашёл недорогую Xperia. Только глянь, сколько там батареи осталось!»'}</p></div>
- <p class="muted">${dad?'Патриот пока на ремонте. За руль сядем в следующей главе.':'Сосед просит 6 400 ₽. Можешь поторговаться или поискать другой вариант. Встречи проходят у лавочки во дворе.'}</p>
+ <p class="bodytext">${dad?'«Масло подлил. Пока тут в моторе целый оркестр, на Патриоте прокатись. И помни, выручка и прибыль — разные вещи. Учитывай цену деталей».':'«Ну чё, бизнесмен, проснулся? Я тебе Патриот подогнал. Старенький, с характером, рядом с гаражами припарковал. Юра тут нашёл недорогую Xperia. Только глянь, сколько там батареи осталось!»'}</p></div>
+ <p class="muted">${dad?'Твой Патриот рядом с гаражами. Найди УАЗ на карте по Q.':'Сосед просит 6 400 ₽. Можешь поторговаться или поискать другой вариант. Встречи проходят у лавочки во дворе.'}</p>
  ${primary('accept',dad?'Увидимся, батя':'Спасибо, батя!')}
  ${dad?'':b('startMarket','Посмотреть объявление Юры','quiet')}`,'smallwin','СВЯЗЬ',false)
 }
 function goal(){
  const p=Appointment(run)
  if(p)return [p.stage==1?'Осмотри телефон':'Передай телефон',cfg.names[p.stage==1?p.speaker:p.buyer]+' ждёт на встрече во дворе.','visit:guest','К лавочке']
+ const ready=run.lots.find(x=>x.part===2),incoming=run.lots.find(x=>x.part===1),reply=run.lots.find(x=>Live(run,x))
+ if(reply)return ['Покупатель на связи',cfg.names[reply.buyer]+' · '+rub(reply.offer),'inbox:'+reply.id,'Ответить']
+ if(ready)return ['Заказ приехал',ready.model.name,'collect','К пункту выдачи']
+ if(incoming)return ['Деталь в пути',incoming.model.name+' · следи за заказом в вещах','bag','Мои вещи']
  const own=run.lots.find(x=>x.stage===2)
  if(own)return [own.tests===63&&!Known(own)||own.quality?'Пора продавать':'Загляни на верстак',own.model.name,own.tests===63&&!Known(own)||own.quality?'ad:'+own.id:'fix:'+own.id,own.tests===63&&!Known(own)||own.quality?'Выставить':'Проверить и починить']
  const sale=run.lots.find(x=>x.stage===3)
@@ -82,22 +86,29 @@ const spots={
  pc:[-.94,1.58,2.52,'Компьютер','computer'],bench:[2.15,1.47,2.33,'Верстак','tools'],out:[3.41,1.53,-.52,'Во двор','place'],sofa:[-2.84,1.15,-.91,'Отдохнуть','clock'],
  guest:[-3.28,2.04,.43,'Лавочка','chat'],inside:[-3,1.7,-10.07,'Домой','home'],dad:[.28,2.04,-2.58,'Дим-Димыч','chat']
 }
-const areaSpots=()=>run.yard?['guest','inside','dad']:['pc','bench','out','sofa']
+function areaSpots(){
+ if(!run.yard)return ['pc','bench','out','sofa']
+ const out=['guest','inside','dad']
+ for(const p of getPOIs().slice(3)){spots[p.id]=[p.x,p.id==='car'?2.55:2.33,p.z,p.shortName,'place'];out.push(p.id)}
+ return out
+}
 function worldHud(){
+ if(run.boss===1)return chaseHUD()
+ if(run.wheel)return driveHUD()
  const [title,sub,act,label]=goal()
  const dock=(act,ico,label,key)=>b(act,`${ic(ico)}${label}<kbd>${key}</kbd>`)
- return `<div id="tags">${areaSpots().map(key=>b('visit:'+key,ic(spots[key][4])+' '+spots[key][3],'pin','id="pin-'+key+'" style="display:none"')).join('')}</div>
- <div class="topLeft hud"><div class="inline small">${ic('place')} ${run.yard?'Двор':'Квартира'} &nbsp;·&nbsp; 56</div>
+ return navLayer()+`<div id="tags">${areaSpots().map(key=>b('visit:'+key,ic(spots[key][4])+' '+spots[key][3],'pin','id="pin-'+key+'" style="display:none"')).join('')}</div>
+ <div class="topLeft hud"><div class="inline small">${ic('place')} ${run.yard?'Район':'Квартира'} &nbsp;·&nbsp; 56</div>
  <div class="money">${rub(run.cash)}</div><small id="clock">${shortClock()}</small></div>
  <div class="quest hud"><div class="caps gold">${title}</div><p>${esc(sub)}</p>${primary(act,label+' &nbsp;'+ic('arrow'))}</div>
  <span class="aim"></span><button class="proximity primary" data-a="use" id="use"></button>
- <div class="tip">${draw?'WASD — ходить &nbsp; · &nbsp; Зажми мышь для обзора &nbsp; · &nbsp; Е — действие':'Режим без WebGL · Переходи через «Места»'}</div>
- <nav class="dock hud">${dock('phone','phone','Телефон','Tab')+dock('bag','bag','Мои вещи','I')+dock('map','place','Места','Q')+dock('pause','menu','Пауза','Esc')}</nav>
- ${draw?'<div class="stick">'+['W','A','S','D'].map((k,i)=>`<button data-key="Key${k}">${['↑','←','↓','→'][i]}</button>`).join('')+'</div>':''}`
+ <div class="tip">${draw?'WASD — ходить &nbsp; · &nbsp; Зажми мышь для обзора &nbsp; · &nbsp; Е — действие':'Режим без WebGL · Переходи через «Карта»'}</div>
+ <nav class="dock hud">${dock('phone','phone','Телефон','Tab')+dock('bag','bag','Мои вещи','I')+dock('map','place','Карта','Q')+dock('pause','menu','Пауза','Esc')}</nav>
+ ${controls()}`
 }
 function market(){
  const a=Appointment(run)
- return win(`<div class="spread titleRow"><h2>Рынок телефонов</h2><div class="row">${b('bag',ic('bag')+' Мои вещи')+b('wait','+30 мин','quiet')}</div></div>
+ return win(`<div class="spread titleRow"><h2>Рынок телефонов</h2><div class="row">${b('bag',ic('bag')+' Мои вещи')+b('wait','Рынок +30 мин','quiet')}</div></div>
  ${pc?`<div class="spread block"><small>i5-3470 &nbsp; / &nbsp; 8 ГБ DDR3 &nbsp; / &nbsp; GTX 750 Ti &nbsp; / &nbsp; HDD 500 ГБ</small>${run.cash<3000?b('shift','Подработка · 900 ₽','primary'):''}</div>`:''}
  ${a?primary('visit:guest','Назначена встреча · '+esc(a.model.name)+' &nbsp;'+ic('arrow')):''}
  <div class="inline"><input id="search" aria-label="Поиск по названию" placeholder="Модель или бренд" maxlength="60" value="${esc(query)}">${closeButton('reset','cross','Сбросить фильтры')}</div>
@@ -142,9 +153,10 @@ function detail(p){
 function bag(bench=false){
  const own=run.lots.filter(p=>p.stage>=2&&p.stage<=4)
  return win(`<div class="spread"><h2>${bench?'Верстак':'Мои вещи'}</h2>${b('market',ic('phone')+' Рынок')}</div>
+ <small>Газява и Хрумка × ${run.snacks} · Скидка × ${run.coupon} · Курьер × ${run.ride} · Медиаторы × ${run.bonus}${run.invitation?' · Приглашение':''}${run.slippers?' · Легендарные тапочки':''}</small>
  ${own.map(p=>`<div class="block stack"><div class="spread"><h3>${esc(p.model.name)}</h3><span class="pill">${['В наличии','На продаже','У лавочки'][p.stage-2]}</span></div>
  <div class="spread"><p class="muted">Вложено ${rub(p.paid+p.spent)}</p><span class="small">${p.quality?'Ремонт выполнен':Known(p)?cfg.faults[p.fault]:p.tests==63?'Всё работает':'Проверка не окончена'}</span></div>
- ${p.stage===2?`<div class="row">${b('fix:'+p.id,ic('tools')+' Проверить и починить','grow')+b('ad:'+p.id,'Выставить','primary grow')}</div>`:p.stage===3?primary('inbox:'+p.id,run.minute>=p.ready?'Отклик от '+cfg.names[p.buyer]:'Перейти к объявлению'):primary('visit:guest','К покупателю')}</div>`).join('')||'<div class="block muted">Пока пусто. Договорись с продавцом и забери телефон у лавочки.</div>'}
+ ${p.stage===2&&p.part>0?(p.part===3?primary('fix:'+p.id,'Сборка · шаг '+(p.work+1)+' / 10'):orderBox(p)):p.stage===2?`<div class="row">${b('fix:'+p.id,ic('tools')+' Проверить и починить','grow')+b('ad:'+p.id,'Выставить','primary grow')}</div>`:p.stage===3?primary('inbox:'+p.id,Live(run,p)?'Отклик от '+cfg.names[p.buyer]:'Перейти к объявлению'):primary('visit:guest','К покупателю')}</div>`).join('')||'<div class="block muted">Пока пусто. Договорись с продавцом и забери телефон у лавочки.</div>'}
  ${Appointment(run)?primary('visit:guest','Назначена встреча · К лавочке'):''}
  ${b('stats','История сделок','quiet')}`,'mid',bench?'МАСТЕРСКАЯ':'ИНВЕНТАРЬ')
 }
@@ -154,16 +166,8 @@ function inspect(p,fix=false){
   const checked=!!(p.tests&(1<<i)),fail=checked&&p.fault===i
   return b('test:'+i,'<span>'+t+'</span><span>'+(fail?'Дефект':checked?i==1?p.health+'%':ic('check'):'—')+'</span>','check '+(fail?'failed':checked?'passed':''))
  }).join('')
- let tools=''
- if(fix&&fault){
-  if(grade===0)tools=`<div class="stack block"><b>${cfg.parts[p.fault]} · выбери деталь</b><div class="half">${b('grade:1','Аналог<br>'+rub(Cost(cfg,p,1)))+b('grade:2','Оригинал<br>'+rub(Cost(cfg,p,2)))}</div><small>Аналог снизит цену при продаже на ${cfg.analogDiscount}%. Спишем деньги после сборки. ${p.model.parts[p.fault]?'Цена по прайсу деталей.':'Цена по игровой оценке.'}</small></div>`
-  else{
-   const tasks=['Открой корпус','Установи деталь','Проверь сборку']
-   tools=`<div class="stack callout"><div class="path">${tasks.map((v,i)=>`<span class="${i<=step?'done':''}"></span>`).join('')}</div>
-   <div class="spread"><b>${step+1}/3 · ${tasks[step]}</b><span class="gold">${rub(Cost(cfg,p,grade))}</span></div>
-   <div class="tools">${tasks.map((_,i)=>{let j=(i+p.id)%3;return b('tool:'+j,['Корпус','Деталь','Тестер'][j])}).join('')}</div>${b('grade:0','Сменить деталь','quiet')}</div>`
-  }
- }
+ if(fix&&p.part===3)return workPage(p)
+ const tools=fix&&fault?orderBox(p):''
  return win(`<div class="columns"><div class="stack">${photo(p,true)+specs(p)}
  <div class="inline"><label for="spin" class="small">Повернуть</label><input id="spin" type="range" min="-170" max="190" value="-24"></div>
  <div class="spread"><span>${fix?'Вложено':'Цена продавца'}</span><b class="lead gold">${rub(fix?p.paid+p.spent:p.price)}</b></div>
@@ -171,8 +175,8 @@ function inspect(p,fix=false){
  <div class="stack"><div class="spread"><h2>${fix?'Верстак':'Осмотр'}</h2><span class="pill">${fix?'Дома':cfg.names[p.speaker]}</span></div>
  <div class="half">${check}</div>
  ${!full?b('test:6','Проверить всё'):''}
- ${fault?`<div class="callout"><strong class="gold">${cfg.faults[p.fault]}</strong><p>${fix?'Можешь заменить деталь или продать как есть.':'Ремонт от '+rub(Cost(cfg,p,1))+'. '+(p.admitted?'Продавец предупреждал.':'В объявлении об этом ни слова.')}</p></div>`:full?'<p class="green">Все шесть проверок пройдены.</p>':'<p class="small">Нажми на узел, чтобы проверить его.</p>'}
- ${fix?tools+primary('ad:'+p.id,'Выставить на продажу'):`${fault&&!p.discount?b('rebate','Снизить цену за дефект'):''}
+ ${fault?`<div class="callout"><strong class="gold">${cfg.faults[p.fault]}</strong><p>${fix?p.part?'Заказ № '+p.id:'Можешь заменить деталь или продать как есть.':'Ремонт от '+rub(Cost(cfg,p,1))+'. '+(p.admitted?'Продавец предупреждал.':'В объявлении об этом ни слова.')}</p></div>`:full?'<p class="green">Все шесть проверок пройдены.</p>':'<p class="small">Нажми на узел, чтобы проверить его.</p>'}
+ ${fix?tools+(p.part?'':primary('ad:'+p.id,'Выставить на продажу')):`${fault&&!p.discount?b('rebate','Снизить цену за дефект'):''}
  ${p.discount?'<span class="green">Продавец согласился снизить цену.</span>':''}
  ${primary('buy','Купить за '+rub(p.price))+b('cancel','Отказаться от встречи','quiet')}`}
  </div></div>`,'',fix?'РЕМОНТ':'ВСТРЕЧА')
@@ -183,22 +187,12 @@ function ad(p){
  <div class="block stack"><div class="spread"><span class="muted">Покупка и ремонт</span><strong>${rub(p.paid+p.spent)}</strong></div><div class="spread"><span>Если купят по этой цене</span><strong id="margin" class="green">${plus(asking-p.paid-p.spent)}</strong></div></div>
  <label>Моя цена, ₽<input id="ask" type="number" step="50" min="50" max="5000000" value="${esc(asking)}"></label>
  <label>Описание<input id="description" value="${esc(copy)}" maxlength="145"></label>
- <p class="muted">${hint}</p>
+ <p class="muted">${hint} · Оценка ${rub(Value(cfg,p))} · спрос ${p.model.demand}/100</p>
  <div class="half">${b('honest:1','Указать состояние',honest?'active':'')+b('honest:0','Умолчать',honest?'':'active')}</div>
  <small>${honest?'Отчёт о состоянии увидит покупатель.':'На встрече покупатель проверит товар. Рискуешь скидкой и репутацией.'}</small>
  ${primary('post','Опубликовать')}`,'smallwin','ОБЪЯВЛЕНИЕ')
 }
-function inbox(p){
- const wait=p.ready-run.minute
- return win(`<h2>Отклики</h2>${specs(p)}
- <div class="block"><div class="spread"><b>Моя цена</b><b>${rub(p.ask)}</b></div><p class="muted">${esc(p.text)}</p></div>
- ${wait>0?`<p>Объявление опубликовано. Покупатели сравнивают цены.</p>${primary('waitOffer','Подождать отклика · '+wait+' мин')}`:
- `<div class="stack intro"><div class="inline"><span class="round">${cfg.names[p.buyer][0]}</span><b>${cfg.names[p.buyer]}</b></div>
- <p class="bodytext">${p.ask>p.offer?'Дороговато. Могу дать '+rub(p.offer)+'. Подойдёт?':'Заберу за '+rub(p.offer)+'. Могу выйти прямо сейчас.'}</p>
- <div class="spread"><small>После расходов</small><span class="${p.offer<p.paid+p.spent?'red':'green'} lead">${plus(p.offer-p.paid-p.spent)}</span></div></div>
- ${primary('meet','Встретиться у лавочки')}`}
- <div class="row">${b('ad:'+p.id,'Изменить','grow')+b('withdraw','Снять с продажи','quiet grow')}</div>`,'smallwin','МОЯ ПРОДАЖА')
-}
+function inbox(p){return salePage(p)}
 function settle(p,done=false){
  const received=done?p.offer:FinalBid(p),net=received-p.paid-p.spent
  return win(`<div class="caps gold">${esc(p.model.name)}</div><h2>${done?'Сделка закрыта':'Покупатель на месте'}</h2>
@@ -223,8 +217,10 @@ function other(){
  case 'bag':return bag()
  case 'bench':return bag(true)
  case 'boot':return win(`<div class="splash stack"><h2>Доброе утро, ${esc(run.name)}</h2><div class="load"></div><small>Core i5-3470 · 8 ГБ DDR3 · GTX 750 Ti · HDD 500 ГБ</small></div>`,'smallwin','ЗАПУСК ПК')
- case 'map':return win(`<h2>Куда пойдём?</h2><p class="muted">При переходе между квартирой и двором пройдёт две игровые минуты.</p>
- <div class="stack">${['pc','bench',run.yard?'inside':'out','guest','dad','sofa'].map(k=>b('visit:'+k,ic(spots[k][4])+' &nbsp;'+spots[k][3],k==='guest'&&Appointment(run)?'primary':'')).join('')}</div>`,'smallwin','МЕСТА')
+ case 'map':return mapPage()
+ case 'parts':return ordersPage()
+ case 'place':return housePage()
+ case 'outcome':return outcome()
  case 'pause':return win(`<div class="inline"><div class="round" style="color:#201e22;background:${coats[run.jacket]}">${esc(run.name[0])}</div><h2>${esc(run.name)}</h2></div>
  ${primary('world','Продолжить игру')+b('save','Сохранить вручную')+b('saves','Сохранения')+b('stats','Статистика и достижения')+b('settings','Настройки')+b('menu','Сохранить и выйти в меню','quiet')}`,'smallwin','ПАУЗА')
  case 'saves':return win(`<h2>Сохранения</h2>${[0,1].map(i=>{
@@ -237,23 +233,23 @@ function other(){
  ${b('audio',ic(sound?'speaker':'muted')+(sound?' Звук включён':' Звук выключен'))}
  <label>Чувствительность обзора<input id="sens" type="range" min=".25" max="2.5" step=".05" value="${sens}"></label>
  <label>Разрешение 3D</label><div class="row">${[.65,1,1.5].map((x,i)=>b('quality:'+x,['Эконом','Обычное','Высокое'][i],x===quality?'active grow':'grow')).join('')}</div>
- <div class="block stack"><b>Управление</b><p class="muted">WASD или экранные стрелки — движение. Тяни мышью или пальцем для обзора. E — действие рядом, Tab — телефон, I — вещи, Q — переходы, Esc — назад. Метки в мире можно нажимать.</p>
+ <div class="block stack"><b>Управление</b><p class="muted">WASD или экранные стрелки — движение. Тяни мышью или пальцем для обзора. E — действие рядом, Tab — телефон, I — вещи, Q — карта, M — рынок, Shift — бег, Esc — назад. Метки в мире можно нажимать.</p>
  <small>${draw?'WebGL 2 · Трёхмерная сцена':'Без WebGL · Статичные виды и переходы по меткам'}</small></div>${primary('back','Готово')}`,'smallwin','НАША РАША')
  case 'stats':return win(`<h2>Дела идут</h2><div class="half">${[['Продажи',run.sold],['Прибыль',plus(run.profit)],['Ремонты',run.skill],['Доверие',run.reputation+'/100']].map(([k,v])=>`<div class="block"><small>${k}</small><div class="lead">${v}</div></div>`).join('')}</div>
  <div class="caps gold">Достижения</div>
- ${[['Первая сделка',run.sold],['Сам себе мастер',run.skill],['Двойной старт · 30 000 ₽',run.achieved]].map(([k,v])=>`<b class="${v?'green':'muted'}">${v?'✓':'○'} &nbsp; ${k}</b>`).join('')}<hr>
+ ${[['Свои на связи · пять друзей',run.visitMask===31],['Авторитет двора · Гамлет',run.slippers],['ОН НЕ СОВРАЛ?!',run.glebBeat],['Мельников танцует',run.melDance],['Коробка Санака',run.boxWon],['Первая сделка',run.sold],['Сам себе мастер',run.skill],['Двойной старт · 30 000 ₽',run.achieved]].map(([k,v])=>`<b class="${v?'green':'muted'}">${v?'✓':'○'} &nbsp; ${k}</b>`).join('')}<hr>
  ${run.lots.filter(x=>x.stage===5).reverse().map(p=>`<div class="spread"><span>${esc(p.model.name)}</span><b>${plus(p.offer-p.paid-p.spent)}</b></div>`).join('')}`,'smallwin','СТАТИСТИКА')
  }
 }
 function smartphone(){
- const n=run.lots.filter(p=>p.stage===3&&p.ready<=run.minute).length
+ const n=run.lots.filter(p=>Live(run,p)).length
  const plan=Appointment(run)
  const app=(a,i,t)=>b(a,`<span>${ic(i)}</span>${t}`,'appIcon')
  return win(`<div class="wall stack">
  <div class="spread"><div><div class="caps">Оренбург · День ${Math.floor(run.minute/1440)+1}</div><div class="kpi" style="font-size:45px">${timeText(run.minute)}</div></div><b class="pill">4G ▰▰▰</b></div>
  ${plan?primary('visit:guest',ic('place')+' Встреча у подъезда'):n?primary('bag',ic('chat')+' Новые отклики · '+n):''}
  <div class="apps">
- ${app('market','bag','Рынок')+app('dialogs','chat','Диалоги')+app('saved','star','Избранное')+app('bag','phone','Мои вещи')+app('map','place','Места')+app('calc','add','Калькулятор')+app('stats','chart','Статистика')+app('group','speaker','Свои')+app('settings','settings','Настройки')}
+ ${app('market','bag','Рынок')+app('dialogs','chat','Диалоги')+app('saved','star','Избранное')+app('bag','phone','Мои вещи')+app('map','place','Карта')+app('calc','add','Калькулятор')+app('stats','chart','Статистика')+app('group','speaker','Свои')+app('settings','settings','Настройки')}
  </div></div>
  <small>Зажми мышь и веди по сцене, чтобы оглядеться. Для быстрого перехода к рынку нажми M.</small>`,'smallwin','СМАРТФОН')
 }

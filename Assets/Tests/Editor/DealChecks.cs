@@ -23,12 +23,23 @@ namespace Orenburg.EditorTools
             Check(!Buy(s,p,c,r) && !Reserve(s,s.lots[1]),"Бронь");
             Door(s);Check(Scan(s,p,1) && Known(p) && Rebate(s,p) && !Rebate(s,p),"Диагностика");
             Check(Buy(s,p,c,r) && !Buy(s,p,c,r) && s.cash==9900,"Покупка");
-            Door(s);Check(Repair(s,p,r,2) && !Repair(s,p,r,2),"Ремонт");
+            Check(Order(s,p,r,2) && !Order(s,p,r,2),"Бронь детали");
+            Advance(s,c,r,120);Check(p.part==1 && !Pickup(s,p),"Без перемотки");
+            for(int i=0;i<60;i++)Pulse(s,r);
+            s.x=42;s.z=22;
+            Check(Pickup(s,p) && !Pickup(s,p),"ПВЗ");
+            Door(s);s.x=2;s.z=1.1f;
+            for(int i=0;i<10;i++)Check(Work(s,p,NeededTool(p),NeededZone(p),CalTarget(p))==(i<9?1:2),"Верстак");
             Check(!Post(s,p,r,-1,true,"") && Post(s,p,r,10400,true,"Состояние проверено"),"Объявление");
-            Advance(s,c,r,60);Check(Meet(s,p),"Покупатель");
+            Advance(s,c,r,60);Check(!Meet(s,p),"Ожидание");
+            for(int i=0;i<70&&!Live(s,p);i++)Pulse(s,r);
+            Check(Meet(s,p),"Покупатель");
             s=JsonUtility.FromJson<Run>(JsonUtility.ToJson(s));SaveStore.Validate(s);
-            Door(s);p=Appointment(s);Check(Sell(s,p) && !Sell(s,p) && s.profit==4350 && s.cash==19350,"Продажа");
-            Debug.Log("НАША РАША — тесты пройдены, остаток 19 350 ₽.");
+            Door(s);p=Appointment(s);Check(Sell(s,p) && !Sell(s,p) && s.profit>0 && s.cash==15000+s.profit,"Продажа");
+            s.x=-45;s.z=34;
+            for(int i=0;i<5;i++)Knock(s);
+            s.snacks=1;Check(s.boss==1 && Peace(s,1) && s.slippers && !Peace(s,1),"Гамлет");
+            Debug.Log("НАША РАША — тесты пройдены, остаток "+s.cash+" ₽.");
         }
     }
 }

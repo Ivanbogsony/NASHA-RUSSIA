@@ -5,7 +5,8 @@ in vec3 color,point;
 flat in int surface;
 out vec4 outColor;
 uniform vec3 eye;
-uniform float time;
+uniform float time,daylight,night,storm;
+uniform highp sampler2D shadows;
 uniform int sky,room;
 float hash(vec2 p){
     vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -19,7 +20,7 @@ float noise(vec2 p){
 }
 float band(float x,float w){return 1.-smoothstep(w,w+fwidth(x),abs(fract(x)-.5));}
 vec3 skyColor(vec3 ray){
-    vec3 sun=normalize(vec3(.135,.343,1.));
+    vec3 sun=normalize(vec3(.25,.625,1.));
     float h=max(0.,ray.y);
     float d=distance(sun,ray);
     vec3 a=mix(vec3(1.,.686,.49),vec3(.87,.435,.483),smoothstep(.0,.48,h));
@@ -30,6 +31,11 @@ vec3 skyColor(vec3 ray){
     a=mix(a,mix(vec3(1.,.72,.56),vec3(.531,.337,.482),smoothstep(.52,.75,n)),f*.77);
     a+=vec3(.65,.402,.125)*exp(-4.3*d);
     a=mix(a,vec3(1.,.968,.746),1.-smoothstep(.062,.065,d));
+    vec3 noon=mix(vec3(.94,.89,.82),vec3(.22,.51,.82),smoothstep(.0,.68,h))+f*.215;
+    a=mix(a,noon,daylight);
+    vec3 dusk=mix(vec3(.25,.275,.415),vec3(.028,.052,.129),smoothstep(.0,.61,h))+f*.04;
+    dusk+=.72*(1.-smoothstep(.035,.038,d))+.39*step(.997,hash(floor(ray.xy*430.)))*h;
+    a=mix(a,dusk,night);
     if(room==1)a=mix(vec3(.99,.901,.726),vec3(.32,.653,.91),smoothstep(.01,.61,h))+f*.205;
     return a;
 }
@@ -86,10 +92,27 @@ void main(){
             }
             if(p.y<.12)c*=.72+.28*smoothstep(0.,.66,min(3.63-abs(p.x),3.-abs(p.z)));
         }else{
-            if(surface!=4)c=c*vec3(1.05,.848,.796)+vec3(.043,.047,.107);
-            c=mix(c,vec3(.946,.527,.444),min(.74,max(0.,dist-6.)*.012));
+            vec2 uv=(p.xz-vec2(.4,1.6)*p.y)/204.8+.5;
+            float depth=texture(shadows,uv).r*31.875;
+            float shade=smoothstep(.22,.58,depth-p.y);
+            if(surface==11){
+                float w=noise(vec2(p.x*1.1,p.z*15.+time*2.));
+                c=mix(c,skyColor(normalize(vec3(v.x,-v.y+w,v.z))),.52);
+                c+=pow(w,8.)*.58;
+            }
+            if(surface!=4){
+                c=mix(c*vec3(1.05,.848,.796)+vec3(.043,.047,.107),c*vec3(1.04,1.02,1.01)+.023,daylight);
+                c*=mix(vec3(1.),vec3(.52,.63,.79),shade*(1.-night));
+                c=mix(c,c*vec3(.31,.41,.62)+vec3(.021,.028,.068),night);
+                if(p.y<2. && night>0.){
+                    vec2 lamp=vec2(abs(mod(p.x+22.,44.)-22.)-19.,mod(p.z+14.3,42.)-21.);
+                    c+=night*vec3(.65,.39,.17)*exp(-length(lamp)*.46);
+                }
+            }else c=mix(c,c*vec3(.81,.83,.94),daylight*.64);
+            vec3 haze=mix(mix(vec3(1.,.684,.544),vec3(.88,.9,.935),daylight),vec3(.174,.21,.33),night);
+            c=mix(c,haze,1.-exp(-.009*max(0.,dist-7.)));
             vec3 ray=normalize(v);
-            c+=vec3(.345,.144,.048)*exp(-6.*distance(ray,normalize(vec3(.135,.343,1.))));
+            c+=(1.-night)*vec3(.345,.144,.048)*exp(-6.*distance(ray,normalize(vec3(.25,.625,1.))));
             c+=vec3(.311,.159,.053)*exp(-distance(p,vec3(4.58,2.477,4.26))*1.6);
             if(p.y<.045 && surface==7){
                 c*=.6+.4*smoothstep(.05,.81,length(max(abs(p.xz-vec2(-3.9,.97))-vec2(1.19,.24),0.)));
@@ -99,5 +122,6 @@ void main(){
             }
         }
     }
+    c=mix(c,c*vec3(.8,.52,.62)+vec3(.089,0.,.042),storm);
     outColor=vec4(c+.021*grain,1.);
 }

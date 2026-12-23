@@ -51,7 +51,8 @@ namespace Orenburg
             W=Screen.width/k;H=Screen.height/k;
             GUI.matrix=Matrix4x4.Scale(new Vector3(k,k,1));
             if(screen=="menu"){HomeMenu();return;}
-            if(screen=="world"){Hud();Notice();return;}
+            if(screen=="world"){if(s.boss==1)ChaseHud();else Hud();Notice();return;}
+            if(screen=="map"){DistrictMap();Notice();return;}
             bool inspect=screen=="inspect" || screen=="fix";
             Fill(new Rect(0,0,W,H),new Color(.025f,.038f,.062f,inspect ? .10f:.56f));
             float width=Mathf.Min(W-36,(screen=="market"||pc)?992:750);
@@ -92,7 +93,7 @@ namespace Orenburg
                 UnityEditor.EditorApplication.isPlaying=false;
                 #endif
             }
-            GUILayout.FlexibleSpace();Tag("ГЛАВА 01     /     ПЕРВАЯ СДЕЛКА     •     0.1",13,pale,bold);
+            GUILayout.FlexibleSpace();Tag("ГЛАВА 02     /     ДЕЛА РАЙОНА     •     0.2",13,pale,bold);
             GUILayout.EndArea();
         }
         void Hud()
@@ -102,11 +103,23 @@ namespace Orenburg
             GUI.Label(new Rect(40,56,333,48),Rub(s.cash)+"     •     "+s.reputation+" доверие",Style(22,accent,bold));
             Fill(new Rect(W-452,22,427,88),ink);GUI.Label(new Rect(W-434,27,394,78),Objective(),Style(17,Color.white));
             Fill(new Rect(W/2-3,H/2-3,6,6),Color.white);
-            var at=Nearest();
+            if(s.yard)Radar();
+            if(s.wheel){
+                var speed=new Rect(W*.5f-127,H-152,254,64);Fill(speed,ink);
+                GUI.Label(speed,Mathf.RoundToInt(Mathf.Abs(s.speed)*3.6f)+" км/ч    •    "+s.gas+" л",Style(24,accent,bold,TextAnchor.MiddleCenter));
+            }
+            if(s.target>=0 && s.target<=world.layout.points.Length){
+                Place h=PointAt(s.target);
+                float diff=Mathf.DeltaAngle(s.yaw*Mathf.Rad2Deg,Mathf.Atan2(h.x-s.x,h.z-s.z)*Mathf.Rad2Deg);
+                string direction=!s.yard?"Выйди во двор":Mathf.Abs(diff)<20?"Впереди":Mathf.Abs(diff)>153?"Позади":diff>0?"Справа":"Слева";
+                var dst=new Rect(W/2-181,123,362,49);Fill(dst,ink);
+                GUI.Label(dst,direction+"   "+h.shortName+"   "+Mathf.RoundToInt(Dist(h.x,h.z))+" м",Style(16,mint,bold,TextAnchor.MiddleCenter));
+            }
+            var at=s.wheel?"Выйти из УАЗа":Nearest();
             if(at!=""){
                 var r=new Rect(W/2-158,H*.63f,316,49);Fill(r,accent);GUI.Label(r,"E     "+at,Style(18,ink,bold,TextAnchor.MiddleCenter));
             }
-            var bar=new Rect(W/2-474,H-63,948,41);Fill(bar,ink);GUI.Label(bar,"WASD   Ходить      Мышь   Обзор      E   Действие      Q   Места      Tab   Телефон      I   Мои вещи      Esc   Пауза",Style(15,Color.white,bold,TextAnchor.MiddleCenter));
+            var bar=new Rect(W/2-474,H-63,948,41);Fill(bar,ink);GUI.Label(bar,"WASD   Ходить      Мышь   Обзор      E   Действие      Q   Карта      Tab   Телефон      I   Мои вещи      Esc   Пауза",Style(15,Color.white,bold,TextAnchor.MiddleCenter));
         }
         void Content()
         {
@@ -121,15 +134,13 @@ namespace Orenburg
                     break;
                 case "call":case "father":
                     Heading("ДИМ-ДИМЫЧ");
-                    Tag(screen=="call"?"«Ну чё, бизнесмен, проснулся? Патриот мой забирай. Пока он у гаража, я там со стуком разбираюсь. А ты с малого начни. Юра видел у соседа Xperia по дешёвке.»":"«Под капотом один оркестр. Сегодня ещё пешком походим. У тебя-то как? Записывай расходы, а то вечно будешь путать выручку с прибылью».",21);
+                    Tag(screen=="call"?"«Ну чё, бизнесмен, проснулся? Патриот мой забирай. Свой я чиню, твой припаркован у гаражей. А ты с малого начни. Юра видел у соседа Xperia по дешёвке.»":"«Под капотом один оркестр. Прокатись на своём УАЗе. У тебя-то как? Записывай расходы, а то вечно будешь путать выручку с прибылью».",21);
                     Gap();Tag("Tab — телефон. Q — быстрый переход. Встречи у лавочки во дворе, ремонт в комнате за верстаком.",18,pale);
                     if(B(screen=="call"?"Спасибо, батя":"Увидимся",true))ClosePanel();
                     break;
-                case "map":
-                    Heading("КУДА ПОЙДЁМ?");Tag(Objective(),17,accent);
-                    foreach(var place in new[]{"Компьютер","Верстак","Лавочка","Дим-Димыч",s.yard?"Домой":"Во двор"})
-                        if(B(place))Visit(place);
-                    break;
+                case "parts":OrdersPanel();break;
+                case "place":House();break;
+                case "outcome":Outcome();break;
                 case "pause":
                     Heading("ПАУЗА    /    "+s.name);
                     if(B("Вернуться",true))Go("world");
@@ -145,12 +156,18 @@ namespace Orenburg
                         Heading(a.name+"    /    ИТОГИ");
                         Tag("Продано "+a.sold+"     •     Прибыль "+Rub(a.profit)+"     •     Ремонтов "+a.skill,20,mint);
                         Tag("Куртка — "+new[]{"охра","синяя","мятная"}[a.jacket]);
+                        Tag((a.visitMask==31?"✓":"○")+"  Свои на связи • Побывай у Санака, Мельникова, Егора, Глеба и Соломы");
+                        Tag((a.slippers?"✓":"○")+"  Авторитет двора • Гамлет");
+                        Tag((a.glebBeat?"✓":"○")+"  ОН НЕ СОВРАЛ?!");
+                        Tag((a.melDance?"✓":"○")+"  Танец Мельникова");
+                        Tag((a.boxWon?"✓":"○")+"  Коробка Санака");
                         Tag((a.sold>0?"✓":"○")+"  Первая сделка");
                         Tag((a.achieved?"✓":"○")+"  Двойной старт  /  30 000 ₽");
                         foreach(var p in a.lots.Where(x=>x.stage==5).Reverse())Tag(p.model.name+"     "+Rub(p.offer-p.paid-p.spent));
                     }break;
                 case "options":
                     Heading("НАСТРОЙКИ");Tag("Чувствительность мыши");
+                    if(B(sounds.muted?"Включить звук":"Выключить звук"))sounds.Mute();
                     sensitivity=GUILayout.HorizontalSlider(sensitivity,.25f,3);
                     Row();if(B("30 кадр/с"))Application.targetFrameRate=30;if(B("60 кадр/с"))Application.targetFrameRate=60;if(B("Без лимита"))Application.targetFrameRate=-1;End();
                     if(B("Применить",true)){PlayerPrefs.SetFloat("sensitivity",sensitivity);PlayerPrefs.Save();ClosePanel();}
@@ -162,7 +179,7 @@ namespace Orenburg
                     Row();if(B("Рынок",true)){conversations=favorites=false;Go("market");}
                     if(B("Диалоги")){query="";page=0;conversations=true;afford=favorites=false;Go("market");}
                     if(B("Избранное")){query="";page=0;favorites=true;afford=conversations=false;Go("market");}End();
-                    Row();if(B("Мои вещи"))Go("bag");if(B("Места"))Go("map");if(B("Калькулятор"))Go("calculator");End();
+                    Row();if(B("Мои вещи"))Go("bag");if(B("Карта"))Go("map");if(B("Калькулятор"))Go("calculator");End();
                     Gap();Tag("Гараж 56",20,accent,bold);
                     Tag("Юра Волков   /   Пацаны, есть одна темка. Кто первый напишет продавцу, того и скидка.");
                     Tag("Самфинг   /   А у меня и без экрана работает. Просто экран отдельно отдыхает.");

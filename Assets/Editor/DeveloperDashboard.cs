@@ -30,7 +30,7 @@ namespace Orenburg.EditorTools
         public static void Open() { GetWindow<DeveloperDashboard>("НАША РАША"); }
         void OnGUI()
         {
-            EditorGUILayout.LabelField("Оренбург   /   Глава 01",EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Оренбург   /   Глава 02",EditorStyles.boldLabel);
             EditorGUILayout.LabelField("Профиль",GraphicsSettings.currentRenderPipeline?GraphicsSettings.currentRenderPipeline.name:"Built-in");
             if(GUILayout.Button("Открыть стартовую сцену") && EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(Entry);
             if(GUILayout.Button("Перечитать данные и модели")){AssetDatabase.Refresh();DealChecks.RunAll();}

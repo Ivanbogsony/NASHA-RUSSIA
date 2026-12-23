@@ -13,7 +13,7 @@ PlayerSettings:
   resizableWindow: 1
   fullScreenMode: 3
   activeInputHandler: 0
-  bundleVersion: 0.1.0
+  bundleVersion: 0.2.0
   applicationIdentifier:
     Standalone: com.orenburg56.nasharasha
     Android: com.orenburg56.nasharasha

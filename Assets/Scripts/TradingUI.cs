@@ -10,7 +10,7 @@ namespace Orenburg
         {
             Heading("СВОИ    /    ТЕЛЕФОНЫ");
             Row();if(B("Мои вещи и отклики"))Go("bag");if(B("Перейти к верстаку"))Visit("Верстак");
-            if(B("Подождать 30 минут"))Tick(30);End();
+            if(B("Рынок +30 минут"))Tick(30);End();
             var active=Appointment(s);
             if(active!=null && B("К лавочке    /    "+active.model.name,true))Visit("Лавочка");
             if(pc && s.cash<3000 && s.lastShift<=s.minute && B("Подработка за ПК   +900 ₽   /   2 ч")){if(Shift(s,catalog,rules))Persist();}
@@ -71,33 +71,38 @@ namespace Orenburg
         void Bag()
         {
             bool bench=screen=="bench";Heading(bench?"ВЕРСТАК":"МОИ ТЕЛЕФОНЫ");
+            Tag("Газява и Хрумка × "+s.snacks+"   •   Скидка × "+s.coupon+"   •   Курьер × "+s.ride+"   •   Медиаторы × "+s.bonus,15,mint);
+            if(s.slippers)Tag("Легендарные тапочки Гамлета",17,accent);
             if(!bench && B("Открыть рынок"))Go("market");
             if(!s.lots.Any(l=>l.stage>=2 && l.stage<5))Tag("Пока пусто. Договорись с продавцом и забери телефон во дворе.");
             foreach(var p in s.lots.Where(l=>l.stage>=2 && l.stage<=4).ToArray()){
                 Gap();Tag(p.model.name+"    /    Вложено "+Rub(p.paid+p.spent),20,accent,bold);
                 if(p.stage==2){
                     Row();
-                    if(B("Диагностика и ремонт")){
-                        current=p;grade=step=0;
+                    if(p.part==1)Tag("Заказ в пути, ещё "+(p.eta-s.seconds)+" с");
+                    if(p.part==2 && B("К ПВЗ",true))Warp(3);
+                    if(B(p.part==3?"Сборка, шаг "+(p.work+1)+" / 10":"Диагностика и ремонт")){
+                        current=p;toolID=0;
                         if(bench || Nearest()=="Верстак")Go("fix");
                         else {Visit("Верстак");Go("fix");}
                     }
-                    if(B("Выставить",true)){PrepareAd(p);}
+                    if(p.part==0 && B("Выставить",true)){PrepareAd(p);}
                     End();
-                }else if(B(p.stage==4?"К покупателю":(p.ready>s.minute?"Ждём отклика":"Ответ от "+rules.names[p.buyer]),true)){
+                }else if(B(p.stage==4?"К покупателю":(!Live(s,p)?"Ждём отклика":"Ответ от "+rules.names[p.buyer]),true)){
                     current=p;
                     if(p.stage==4)Visit("Лавочка");else Go("inbox");
                 }
             }
         }
         void PrepareAd(Lot p){
-            current=p;bid=(p.ask>0?p.ask:p.model.value).ToString();honest=p.disclosed;
+            current=p;bid=(p.ask>0?p.ask:Value(rules,p)).ToString();honest=p.disclosed;
             description=p.text==""?"Проверка на месте. Встреча у подъезда.":p.text;Go("ad");
         }
         void CheckPhone()
         {
             var p=current;
             bool buying=screen=="inspect";
+            if(!buying && p.part==3){RepairPanel(p);return;}
             Tag("Повернуть телефон",15,pale);angle=GUILayout.HorizontalSlider(angle,-180,180);
             Specs(p);
             if(buying)Tag("Продавец просит "+Rub(p.price),19,accent,bold);
@@ -123,28 +128,8 @@ namespace Orenburg
                 if(B("Отказаться")){Cancel(s,p);Persist();Go("world");}
                 End();
             }else{
-                if(Known(p)){
-                    if(grade==0){
-                        Row();if(B("Аналог   "+Rub(Cost(rules,p,1))))grade=1;
-                        if(B("Оригинал   "+Rub(Cost(rules,p,2))))grade=2;End();
-                    }else{
-                        string[] actions={"Открыть корпус","Поставить деталь","Проверить сборку"};
-                        Tag("Следующий шаг — "+actions[step],17,mint);Row();
-                        for(int i=0;i<3;i++){
-                            int action=(i+p.id)%3;
-                            if(B(actions[action])){
-                                if(action!=step){step=0;Say("Перепутал порядок, попробуй ещё раз");}
-                                else if(++step==3){
-                                    if(Repair(s,p,rules,grade)){Tick(25);Persist();Say("Готово. Повтори диагностику.");}
-                                    else Say("Не хватает денег");
-                                    step=grade=0;
-                                }
-                            }
-                        }End();
-                        if(B("Изменить выбор"))grade=step=0;
-                    }
-                }
-                if(B("Выставить объявление",true))PrepareAd(p);
+                if(Known(p))OrderPanel(p);
+                if(p.part==0 && B("Выставить объявление",true))PrepareAd(p);
             }
         }
         void TradePanel()
@@ -152,6 +137,7 @@ namespace Orenburg
             var p=current;
             Specs(p);Tag("Покупка и ремонт    "+Rub(p.paid+p.spent),17,pale);
             if(screen=="ad"){
+                Tag("Оценка "+Rub(Value(rules,p))+"   •   Спрос "+p.model.demand+"/100",17,mint);
                 Tag("Сколько просишь, ₽");bid=Field(bid,7);Tag("Описание");description=Field(description,145);
                 if(B(honest?"Укажу состояние и ремонт":"О ремонте и дефектах умолчу",honest))honest=!honest;
                 if(B("Опубликовать",true)){
@@ -160,14 +146,21 @@ namespace Orenburg
                 }
             }else if(screen=="inbox"){
                 Tag("В объявлении    "+Rub(p.ask));Tag(p.text,16,pale);
-                if(p.ready>s.minute){
-                    if(B("Подождать отклика   /   "+(p.ready-s.minute)+" мин",true))Tick(p.ready-s.minute);
-                }else{
+                Tag("Просмотров "+p.views+"    •    Откликов "+p.wave,17,mint);
+                if(p.response>0)Tag("Торг. Покупатель думает, ещё "+(p.response-s.seconds)+" с");
+                else if(High(p))Tag("Слишком дорого. Ориентир "+Rub(p.ceiling)+". Попробуй снизить цену.",18,accent);
+                else if(!Live(s,p))Tag("Проверка спроса через "+(p.ready-s.seconds)+" с. Можешь заняться другими делами.");
+                else {
+                    Tag(BuyerNote(p),17,pale);
                     Tag(rules.names[p.buyer]+"    /    «За "+Rub(p.offer)+" заберу прямо сейчас»",21,accent);
-                    if(B("Встретиться у лавочки",true)){
-                        if(Meet(s,p)){Persist();Visit("Лавочка");}
+                    Tag("Ждёт "+(p.expires-s.seconds)+" с   •   После расходов "+Rub(p.offer-p.paid-p.spent));
+                    if(B("Договориться о встрече",true)){
+                        if(Meet(s,p)){Persist();Go("world");Say("Покупатель ждёт у лавочки");}
                         else Say("Сначала заверши текущую встречу");
                     }
+                    Row();
+                    if(!p.haggled && p.ask>p.offer && B("Попросить больше")){Counter(s,p);Persist();}
+                    if(B("Ждать другого")){PassBuyer(s,p);Persist();}End();
                 }
                 Row();if(B("Изменить"))PrepareAd(p);
                 if(B("Снять")){Withdraw(s,p);Persist();Go("bag");}End();

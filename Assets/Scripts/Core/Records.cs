@@ -30,6 +30,20 @@ namespace Orenburg
         public int id = 0;
         public Phone model = null;
         // 0 витрина, 1 бронь, 2 у игрока, 3 объявление игрока, 4 договорились, 5 продано
+        public int part = 0;
+        public int partGrade = 0;
+        public int eta = 0;
+        public int work = 0;
+        public int errors = 0;
+        public int posted = 0;
+        public int budget = 0;
+        public int ceiling = 0;
+        public int wave = 0;
+        public int expires = 0;
+        public int response = 0;
+        public int views = 0;
+        public int service = 0;
+        public bool haggled = false;
         public int stage = 0;
         public int price = 0;
         public int floor = 0;
@@ -61,7 +75,37 @@ namespace Orenburg
     [Serializable]
     public class Run
     {
-        public int version = 1;
+        public int seconds = 0;
+        public int chaseMs = 0;
+        public int boss = 0;
+        public float hunterX = 0;
+        public float hunterZ = 0;
+        public float speed = 0;
+        public int knocks = 0;
+        public int tries = 0;
+        public int snacks = 0;
+        public int coupon = 0;
+        public int ride = 0;
+        public int bonus = 0;
+        public int visitMask = 0;
+        public int boxAfter = 0;
+        public int choreAfter = 0;
+        public int gas = 0;
+        public int target = 0;
+        public int danceUntil = 0;
+        public int invitation = 0;
+        public int carTicks = 0;
+        public bool slippers = false;
+        public bool boxWon = false;
+        public bool glebBeat = false;
+        public bool melDance = false;
+        public bool haggler = false;
+        public bool wheel = false;
+        public bool unlocked = false;
+        public float parkX = 0;
+        public float parkZ = 0;
+        public float carYaw = 0;
+        public int version = 2;
         public int cash = 0;
         public int seed = 0;
         public int serial = 0;
