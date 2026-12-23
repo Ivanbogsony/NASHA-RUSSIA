@@ -3,7 +3,8 @@ SubShader {
     Tags { "RenderType"="Opaque" "Queue"="Geometry" }
     Pass {
         Cull Off
-        HLSLPROGRAM
+        CGPROGRAM
+        #pragma target 3.0
         #pragma vertex vert
         #pragma fragment frag
         #include "UnityCG.cginc"
@@ -52,7 +53,7 @@ SubShader {
             #endif
             return float4(c,1);
         }
-        ENDHLSL
+        ENDCG
     }
 }
 }

@@ -18,7 +18,12 @@ for p in Path('Assets').rglob('*'):
 for p,target in [('Assets/Scenes/Start.unity','Assets/Scripts/Game.cs'),('ProjectSettings/EditorBuildSettings.asset','Assets/Scenes/Start.unity')]:
     guid=re.search('guid: ([0-9a-f]{32})',text(p))[1]
     assert codes[guid].as_posix()==target
-assert load('Packages/manifest.json')['dependencies']['com.unity.render-pipelines.universal']
+deps=load('Packages/manifest.json')['dependencies']
+assert deps and all(n.startswith('com.unity.modules.') and v=='1.0.0' for n,v in deps.items())
+for p in Path('Assets').rglob('*'):
+    if p.suffix in ('.cs','.shader','.asset','.unity','.asmdef'):
+        assert not any(x in text(p) for x in ('Rendering.Universal','com.unity.render-pipelines','SetupURP','UniversalRendererData')),p
+assert not Path('Packages/packages-lock.json').exists() or 'com.unity.render-pipelines.' not in text('Packages/packages-lock.json')
 models=data('Catalog')['models'];rules=data('Rules')
 assert len(models)>=120 and len(set(p['code'] for p in models))==len(models)
 assert all(isinstance(p['value'],int) and p['value']>0 and len(p['parts'])==6 and 0<=p['demand']<=100 for p in models)
