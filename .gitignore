@@ -1,0 +1,11 @@
+/Library/
+/Temp/
+/Logs/
+/Builds/
+/UserSettings/
+/obj/
+*.csproj
+*.sln
+__pycache__/
+Tools/CoreCheck/bin/
+Tools/CoreCheck/obj/
